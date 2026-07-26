@@ -856,3 +856,22 @@ export interface BackendExit {
   code: number | null
   signal: string | null
 }
+
+// Merged from Jarvis
+declare global {
+  interface Window {
+    electron: {
+      ipcRenderer: {
+        invoke(channel: string, ...args: any[]): Promise<any>
+        send(channel: string, ...args: any[]): void
+        on(channel: string, func: (...args: any[]) => void): () => void
+        removeAllListeners(channel: string): void
+        removeListener(channel: string, listener: (...args: any[]) => void): void
+      }
+      process: {
+        platform: string
+      }
+    }
+    api: unknown
+  }
+}

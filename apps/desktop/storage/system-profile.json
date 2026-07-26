@@ -1,0 +1,7 @@
+{
+  "machineName": "JARVIS-MAIN",
+  "autoStart": false,
+  "alwaysOnTop": false,
+  "storagePath": "E:\\Projects\\ui test\\hermes-agent\\apps\\desktop\\jarvis_data",
+  "uiSoundEffects": true
+}

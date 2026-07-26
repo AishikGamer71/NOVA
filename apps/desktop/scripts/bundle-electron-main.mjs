@@ -24,7 +24,8 @@ const mainOut = resolve(distDir, 'electron-main.mjs')
 const preloadEntry = resolve(root, 'electron/preload.ts')
 const preloadOut = resolve(distDir, 'electron-preload.js')
 
-const external = ['electron', 'node-pty', 'fs']
+const jarvisDeps = ["@electron-toolkit/preload","@electron-toolkit/utils","@google-cloud/local-auth","@google/genai","@gsap/react","@huggingface/inference","@monaco-editor/react","@notionhq/client","@nut-tree-fork/nut-js","@react-three/drei","@react-three/fiber","@tavily/core","@xenova/transformers","@xterm/addon-fit","@xterm/xterm","axios","bcryptjs","cheerio","clipboardy","electron-store","electron-updater","face-api.js","framer-motion","glob","googleapis","groq-sdk","gsap","ignore","immer","leaflet","loudness","lucide-react","mammoth","node-pty","node-window-manager","pdf-parse","prismjs","puppeteer","puppeteer-extra","puppeteer-extra-plugin-stealth","qrcode.react","react-icons","react-leaflet","react-markdown","react-router-dom","react-tooltip","react-virtuoso","reactflow","recharts","remark-gfm","screenshot-desktop","systeminformation","tesseract.js","three","untun","vectordb","xterm","xterm-addon-fit","zustand"]
+const external = ['electron', 'fs', 'node:fs', 'path', 'node:path', 'node:url', 'url', 'os', 'child_process', 'crypto', 'events', ...jarvisDeps]
 // Production bundles bake packaged=true so unpackaged `electron .` still
 // behaves like a packaged build. Dev bundles (`--dev`) leave the env alone
 // so HERMES_DESKTOP_DEV_SERVER / source-tree resolution keep working.
@@ -43,7 +44,7 @@ await build({
   outfile: mainOut,
   external,
   banner: {
-    js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+    js: "import { createRequire as _createRequire } from 'module'; const require = _createRequire(import.meta.url);",
   },
   define,
   logLevel: 'info',

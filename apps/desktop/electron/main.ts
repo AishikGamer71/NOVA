@@ -31,6 +31,7 @@ import {
 import nodePty from 'node-pty'
 
 import { stopBackendChild as stopBackendChildImpl } from './backend-child'
+import { registerJarvisHandlers, setupJarvisTerminal } from './jarvis-handlers'
 import { dashboardFallbackArgs, sourceDeclaresServe } from './backend-command'
 import { createBackendConnectionState } from './backend-connection-state'
 import { buildDesktopBackendEnv, normalizeHermesHomeRoot } from './backend-env'
@@ -736,6 +737,11 @@ function getTitleBarOverlayOptions() {
     // nonzero height (electron#49183); 0 there keeps them at the configured
     // inset. See macTitleBarOverlayHeight.
     return { height: macTitleBarOverlayHeight({ darwinMajor: DARWIN_MAJOR, titlebarHeight: TITLEBAR_HEIGHT }) }
+  }
+
+  // Disable native overlay on Windows so it doesn't overlap with Jarvis custom titlebar buttons
+  if (IS_WINDOWS) {
+    return false
   }
 
   // WSLg paints WCO via the RDP host's own min/max/close, so requesting
@@ -8284,6 +8290,7 @@ function spawnSecondaryWindow({ sessionId, watch }: { sessionId?: string; watch?
     minHeight: SESSION_WINDOW_MIN_HEIGHT,
     title: 'Hermes',
     titleBarStyle: 'hidden',
+    frame: process.platform === 'darwin' ? true : false,
     titleBarOverlay: getTitleBarOverlayOptions(),
     trafficLightPosition: IS_MAC ? WINDOW_BUTTON_POSITION : undefined,
     vibrancy: IS_MAC ? 'sidebar' : undefined,
@@ -8367,6 +8374,7 @@ function createInstanceWindow() {
     minHeight: WINDOW_MIN_HEIGHT,
     title: 'Hermes',
     titleBarStyle: 'hidden',
+    frame: process.platform === 'darwin' ? true : false,
     titleBarOverlay: getTitleBarOverlayOptions(),
     trafficLightPosition: IS_MAC ? WINDOW_BUTTON_POSITION : undefined,
     vibrancy: IS_MAC ? 'sidebar' : undefined,
@@ -8433,7 +8441,7 @@ function spawnPetOverlayWindow(bounds) {
     x: Number.isFinite(bounds?.x) ? Math.round(bounds.x) : undefined,
     y: Number.isFinite(bounds?.y) ? Math.round(bounds.y) : undefined,
     frame: false,
-    transparent: true,
+    titleBarStyle: IS_WINDOWS ? 'hidden' : undefined,
     resizable: false,
     movable: true,
     minimizable: false,
@@ -8557,15 +8565,14 @@ function createWindow() {
     ...computeWindowOptions(savedWindowState, screen.getAllDisplays()),
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
-    title: 'Hermes',
-    // Frameless title bar on every platform so the renderer can paint the
-    // "hide sidebar" button (and other left-side titlebar tools) flush with
-    // the top edge — matching the macOS layout where the traffic lights sit
-    // inside the same band. On Windows/Linux, titleBarOverlay tells Electron
-    // to paint native min/max/close in the top-right of the renderer; on
-    // macOS it just reserves a content inset alongside the traffic lights.
-    titleBarStyle: 'hidden',
-    titleBarOverlay: getTitleBarOverlayOptions(),
+    width: 900,
+    height: 670,
+    show: false,
+    frame: !IS_WINDOWS,
+    autoHideMenuBar: true,
+    titleBarStyle: IS_WINDOWS ? 'hidden' : undefined,
+    titleBarOverlay: getTitleBarOverlayOptions(), backgroundMaterial: 'mica',
+    backgroundColor: '#00000000',
     trafficLightPosition: IS_MAC ? WINDOW_BUTTON_POSITION : undefined,
     vibrancy: IS_MAC ? 'sidebar' : undefined,
     opacity: windowOpacity(),
@@ -8573,14 +8580,14 @@ function createWindow() {
     // Hidden until the first themed paint so macOS `vibrancy` (which ignores
     // `backgroundColor` and follows the OS appearance) can't flash a light
     // material before the renderer paints the app theme. See createSessionWindow.
-    show: false,
-    backgroundColor: getWindowBackgroundColor(),
     // Shared with the secondary session windows (chatWindowWebPreferences) so
     // both keep `backgroundThrottling: false` — the chat transcript streams via
     // a requestAnimationFrame-gated flush that Chromium pauses for blurred
     // windows, stalling the live answer until refocus. See session-windows.ts.
     webPreferences: chatWindowWebPreferences(PRELOAD_PATH)
   })
+
+  setupJarvisTerminal(mainWindow)
 
   if (IS_MAC) {
     mainWindow.setWindowButtonPosition?.(WINDOW_BUTTON_POSITION)
@@ -9816,6 +9823,13 @@ function readPersistedKeepAwake() {
   }
 }
 
+ipcMain.on('window-min', () => mainWindow?.minimize())
+ipcMain.on('window-max', () => {
+  if (mainWindow?.isMaximized()) mainWindow.unmaximize()
+  else mainWindow?.maximize()
+})
+ipcMain.on('window-close', () => mainWindow?.close())
+
 ipcMain.on('hermes:keep-awake', (_event, on) => {
   const enabled = Boolean(on)
   keepAwake.set(enabled)
@@ -10844,6 +10858,7 @@ app.whenReady().then(() => {
   configureSpellChecker()
   registerPowerResumeListeners()
   keepAwake.set(readPersistedKeepAwake())
+  registerJarvisHandlers()
   createWindow()
 
   // Win/Linux cold start: the launching hermes:// URL is in our own argv.

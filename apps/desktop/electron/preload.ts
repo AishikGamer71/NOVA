@@ -270,3 +270,21 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     searchMarketplace: query => ipcRenderer.invoke('hermes:vscode-theme:search', query)
   }
 })
+
+// Expose electron for Jarvis compatibility
+contextBridge.exposeInMainWorld('electron', {
+  ipcRenderer: {
+    invoke: (channel: string, ...args: any[]) => ipcRenderer.invoke(channel, ...args),
+    on: (channel: string, listener: (event: any, ...args: any[]) => void) => {
+      ipcRenderer.on(channel, listener)
+      return () => ipcRenderer.removeListener(channel, listener)
+    },
+    send: (channel: string, ...args: any[]) => ipcRenderer.send(channel, ...args),
+    removeAllListeners: (channel: string) => ipcRenderer.removeAllListeners(channel),
+    removeListener: (channel: string, listener: (...args: any[]) => void) => ipcRenderer.removeListener(channel, listener)
+  },
+  process: {
+    platform: process.platform
+  }
+})
+
